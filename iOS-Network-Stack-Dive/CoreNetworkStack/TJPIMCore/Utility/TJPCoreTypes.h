@@ -128,7 +128,8 @@ typedef NS_ENUM(uint8_t, TJPMessageCategory) {
     TJPMessageCategoryHeartbeat = 1, // 心跳消息
     TJPMessageCategoryControl = 2,   // 控制消息
     TJPMessageCategoryMedia = 3,     // 媒体消息
-    TJPMessageCategoryBroadcast = 4  // 广播消息
+    TJPMessageCategoryBroadcast = 4, // 广播消息
+    TJPMessageCategoryCount          // 哨兵值，派生数组大小，勿直接传入业务接口
 };
 
 
