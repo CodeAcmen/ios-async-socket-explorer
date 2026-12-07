@@ -167,7 +167,10 @@
 }
 
 - (uint32_t)generateSessionSeed:(NSString *)sessionId {
-    // 简单的hash算法，将sessionId转换为种子
+    // 简单的hash算法，将sessionId转换为种子；若sessionId为nil则返回默认值
+    if (!sessionId || sessionId.length == 0) {
+        return 5381 & TJPSEQUENCE_BODY_MASK;
+    }
     uint32_t hash = 5381;
     const char *str = [sessionId UTF8String];
     while (*str) {
