@@ -367,9 +367,13 @@
             [self adjustIntervalWithNetworkCondition:self.networkCondition];
             
             // 发送通知而不是直接操作session
+            // _session 是 __weak；若已释放直接放入字面量字典会崩溃（nil 值），
+            // 必须先升为强引用并判空。
+            id<TJPSessionProtocol> strongSession = self->_session;
+            NSDictionary *userInfo = strongSession ? @{@"session": strongSession} : nil;
             [[NSNotificationCenter defaultCenter] postNotificationName:kHeartbeatTimeoutNotification
                                                               object:self
-                                                            userInfo:@{@"session": self->_session}];
+                                                            userInfo:userInfo];
             
             // 移除超时的心跳
             [self _removeHeartbeatsForSequence:sequence];
