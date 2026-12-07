@@ -670,7 +670,7 @@
     
     // 边界检查
     NSUInteger minCapacity = 16 * 1024;  //最小16KB
-    NSUInteger maxCapacity = 1024 * 1024; //最大1MB
+    NSUInteger maxCapacity = TJPMAX_BUFFER_SIZE; // 使用全局定义的最大缓冲区，确保能容纳最大消息体
     
     if (capacity < minCapacity) {
         TJPLOG_WARN(@"容量过小(%luKB)，调整为最小值%luKB",
