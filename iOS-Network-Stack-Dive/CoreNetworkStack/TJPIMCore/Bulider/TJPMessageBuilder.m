@@ -24,7 +24,7 @@
     }
     
     // 初始化协议头
-    TJPFinalAdavancedHeader header = {0};
+    TJPFinalAdvancedHeader header = {0};
     //网络字节序转换
     header.magic = htonl(kProtocolMagic);
     header.version_major = kProtocolVersionMajor;

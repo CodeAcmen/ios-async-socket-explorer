@@ -687,8 +687,8 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
     [self.connectionManager setVersionInfo:majorVersion minorVersion:minorVersion];
     
     //构建版本握手数据包
-    TJPFinalAdavancedHeader header;
-    memset(&header, 0, sizeof(TJPFinalAdavancedHeader));
+    TJPFinalAdvancedHeader header;
+    memset(&header, 0, sizeof(TJPFinalAdvancedHeader));
     
     //转换网络字节序
     header.magic = htonl(kProtocolMagic);
@@ -734,7 +734,7 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
     
     
     // 构建完整的握手数据包
-    NSMutableData *handshakeData = [NSMutableData dataWithBytes:&header length:sizeof(TJPFinalAdavancedHeader)];
+    NSMutableData *handshakeData = [NSMutableData dataWithBytes:&header length:sizeof(TJPFinalAdvancedHeader)];
     [handshakeData appendData:tlvData];
     
     // 创建上下文并加入待确认队列
@@ -1294,8 +1294,8 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
     // 创建ACK消息
     uint32_t ackSeq = [self.seqManager nextSequenceForCategory:messageCategory];
     
-    TJPFinalAdavancedHeader header;
-    memset(&header, 0, sizeof(TJPFinalAdavancedHeader));
+    TJPFinalAdvancedHeader header;
+    memset(&header, 0, sizeof(TJPFinalAdvancedHeader));
     
     // 注意：包头字段需要转换为网络字节序
     header.magic = htonl(kProtocolMagic);
@@ -1324,7 +1324,7 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
 
     
     // 构建完整的ACK数据包
-    NSMutableData *ackPacket = [NSMutableData dataWithBytes:&header length:sizeof(TJPFinalAdavancedHeader)];
+    NSMutableData *ackPacket = [NSMutableData dataWithBytes:&header length:sizeof(TJPFinalAdvancedHeader)];
     [ackPacket appendData:ackData];
     
     // 发送ACK数据包

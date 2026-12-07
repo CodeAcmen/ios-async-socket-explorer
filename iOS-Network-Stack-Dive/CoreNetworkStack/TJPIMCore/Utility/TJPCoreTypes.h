@@ -251,7 +251,7 @@ typedef struct {
     uint16_t session_id;            //会话ID                  2字节
     uint32_t bodyLength;            //Body长度(网络字节序)       4字节
     uint32_t checksum;              //CRC32                   4字节
-} TJPFinalAdavancedHeader;
+} TJPFinalAdvancedHeader;
 #pragma pack(pop)
 
 static const uint32_t kProtocolMagic = 0xDECAFBAD;

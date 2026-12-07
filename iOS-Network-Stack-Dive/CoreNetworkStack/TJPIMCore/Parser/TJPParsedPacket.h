@@ -17,7 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// 序列号
 @property (nonatomic, assign) uint32_t sequence;
 /// 消息头
-@property (nonatomic, assign) TJPFinalAdavancedHeader header;
+@property (nonatomic, assign) TJPFinalAdvancedHeader header;
 /// 消息内容
 @property (nonatomic, strong) NSData *payload;
 /// TLV解析后的字段（Tag -> Value）
@@ -26,9 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) TJPTLVTagPolicy tagPolicy;
 
 
-+ (instancetype)packetWithHeader:(TJPFinalAdavancedHeader)header;
++ (instancetype)packetWithHeader:(TJPFinalAdvancedHeader)header;
 
-+ (instancetype)packetWithHeader:(TJPFinalAdavancedHeader)header payload:(NSData *)payload policy:(TJPTLVTagPolicy)policy maxNestedDepth:(NSUInteger)maxDepth error:(NSError **)error;
++ (instancetype)packetWithHeader:(TJPFinalAdvancedHeader)header payload:(NSData *)payload policy:(TJPTLVTagPolicy)policy maxNestedDepth:(NSUInteger)maxDepth error:(NSError **)error;
 
 @end
 

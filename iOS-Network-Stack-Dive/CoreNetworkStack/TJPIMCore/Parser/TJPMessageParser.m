@@ -17,7 +17,7 @@
 
 @interface TJPMessageParser () {
     // 协议解析状态
-    TJPFinalAdavancedHeader _currentHeader;
+    TJPFinalAdvancedHeader _currentHeader;
     TJPParseState _state;
     
     // 双缓冲区实现 - 通过开关控制
@@ -217,7 +217,7 @@
 - (void)reset {
     [_traditionBuffer setLength:0];
     [_ringBuffer reset];
-    _currentHeader = (TJPFinalAdavancedHeader){0};
+    _currentHeader = (TJPFinalAdvancedHeader){0};
     _state = TJPParseStateHeader;
     
     TJPLOG_INFO(@"MessageParser 重置完成");
@@ -255,7 +255,7 @@
 
 - (BOOL)hasCompletePacketWithRingBuffer {
     if (_state == TJPParseStateHeader) {
-        return [_ringBuffer hasAvailableData:sizeof(TJPFinalAdavancedHeader)];
+        return [_ringBuffer hasAvailableData:sizeof(TJPFinalAdvancedHeader)];
     } else if (_state == TJPParseStateBody) {
         uint32_t bodyLength = ntohl(_currentHeader.bodyLength);
         return [_ringBuffer hasAvailableData:bodyLength];
@@ -280,18 +280,18 @@
 }
 
 - (BOOL)parseHeaderWithRingBuffer {
-    if (![_ringBuffer hasAvailableData:sizeof(TJPFinalAdavancedHeader)]) {
+    if (![_ringBuffer hasAvailableData:sizeof(TJPFinalAdvancedHeader)]) {
         TJPLOG_WARN(@"环形缓冲区数据不足，无法解析头部");
         return NO;
     }
     
     // 从环形缓冲区读取头部数据
-    TJPFinalAdavancedHeader header = {0};
-    NSUInteger readBytes = [_ringBuffer readBytes:&header length:sizeof(TJPFinalAdavancedHeader)];
+    TJPFinalAdvancedHeader header = {0};
+    NSUInteger readBytes = [_ringBuffer readBytes:&header length:sizeof(TJPFinalAdvancedHeader)];
     
-    if (readBytes != sizeof(TJPFinalAdavancedHeader)) {
+    if (readBytes != sizeof(TJPFinalAdvancedHeader)) {
         TJPLOG_ERROR(@"头部数据读取不完整: 期望 %lu, 实际 %lu",
-                    (unsigned long)sizeof(TJPFinalAdavancedHeader), (unsigned long)readBytes);
+                    (unsigned long)sizeof(TJPFinalAdvancedHeader), (unsigned long)readBytes);
         _state = TJPParseStateError;
         return NO;
     }
@@ -376,7 +376,7 @@
 
 - (BOOL)hasCompletePacketWithLegacyBuffer {
     if (_state == TJPParseStateHeader) {
-        return _traditionBuffer.length >= sizeof(TJPFinalAdavancedHeader);
+        return _traditionBuffer.length >= sizeof(TJPFinalAdvancedHeader);
     } else if (_state == TJPParseStateBody) {
         uint32_t bodyLength = ntohl(_currentHeader.bodyLength);
         return _traditionBuffer.length >= bodyLength;
@@ -401,14 +401,14 @@
 }
 
 - (BOOL)parseHeaderWithLegacyBuffer {
-    if (_traditionBuffer.length < sizeof(TJPFinalAdavancedHeader)) {
+    if (_traditionBuffer.length < sizeof(TJPFinalAdvancedHeader)) {
         TJPLOG_INFO(@"数据长度不够数据头解析");
         return NO;
     }
-    TJPFinalAdavancedHeader currentHeader = {0};
+    TJPFinalAdvancedHeader currentHeader = {0};
 
     // 解析头部
-    [_traditionBuffer getBytes:&currentHeader length:sizeof(TJPFinalAdavancedHeader)];
+    [_traditionBuffer getBytes:&currentHeader length:sizeof(TJPFinalAdvancedHeader)];
     
     // 安全验证
     NSError *validationError = nil;
@@ -423,7 +423,7 @@
     TJPLOG_INFO(@"解析数据头部成功...魔数校验成功!");
     _currentHeader = currentHeader;
     // 移除已处理的Header数据
-    [_traditionBuffer replaceBytesInRange:NSMakeRange(0, sizeof(TJPFinalAdavancedHeader)) withBytes:NULL length:0];
+    [_traditionBuffer replaceBytesInRange:NSMakeRange(0, sizeof(TJPFinalAdvancedHeader)) withBytes:NULL length:0];
     
 //    TJPLOG_INFO(@"解析序列号:%u 的头部成功", ntohl(_currentHeader.sequence));
     _state = TJPParseStateBody;
@@ -475,7 +475,7 @@
 
 
 #pragma mark - Private Method
-- (BOOL)validateHeader:(TJPFinalAdavancedHeader)header error:(NSError **)error {
+- (BOOL)validateHeader:(TJPFinalAdvancedHeader)header error:(NSError **)error {
     //魔数校验
     if (ntohl(header.magic) != kProtocolMagic) {
         if (error) {
@@ -911,7 +911,7 @@
 }
 
 
-- (TJPFinalAdavancedHeader)currentHeader {
+- (TJPFinalAdvancedHeader)currentHeader {
     return _currentHeader;
 }
 

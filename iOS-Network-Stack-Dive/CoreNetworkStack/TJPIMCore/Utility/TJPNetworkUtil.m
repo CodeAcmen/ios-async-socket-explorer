@@ -17,7 +17,7 @@
 //+ (NSData *)buildPacketWithData:(NSData *)data type:(TJPMessageType)type sequence:(uint32_t)sequence {
 //    
 //    //初始化协议头
-//    TJPFinalAdavancedHeader header = {0};
+//    TJPFinalAdvancedHeader header = {0};
 //    header.magic = htonl(kProtocolMagic);
 //    header.version_major = kProtocolVersionMajor;
 //    header.version_minor = kProtocolVersionMinor;

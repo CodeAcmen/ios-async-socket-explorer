@@ -35,7 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// 缓冲区 用于数据监控
 @property (nonatomic, readonly) NSMutableData *buffer;
 /// 当前协议头
-@property (nonatomic, readonly) TJPFinalAdavancedHeader currentHeader;
+@property (nonatomic, readonly) TJPFinalAdvancedHeader currentHeader;
 /// 当前策略
 @property (nonatomic, readonly) TJPBufferStrategy currentStrategy;
 

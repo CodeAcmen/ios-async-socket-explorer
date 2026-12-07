@@ -13,7 +13,7 @@ static const uint16_t kTLVReservedNestedTag = 0xFFFF;
 
 @implementation TJPParsedPacket 
 
-+ (instancetype)packetWithHeader:(TJPFinalAdavancedHeader)header payload:(NSData *)payload policy:(TJPTLVTagPolicy)policy maxNestedDepth:(NSUInteger)maxDepth error:(NSError **)error {
++ (instancetype)packetWithHeader:(TJPFinalAdvancedHeader)header payload:(NSData *)payload policy:(TJPTLVTagPolicy)policy maxNestedDepth:(NSUInteger)maxDepth error:(NSError **)error {
     TJPParsedPacket *packet = [[TJPParsedPacket alloc] init];
     packet.header = header;
     packet.payload = payload;
@@ -33,7 +33,7 @@ static const uint16_t kTLVReservedNestedTag = 0xFFFF;
     return packet;
 }
 
-+ (instancetype)packetWithHeader:(TJPFinalAdavancedHeader)header {
++ (instancetype)packetWithHeader:(TJPFinalAdvancedHeader)header {
     TJPParsedPacket *packet = [[TJPParsedPacket alloc] init];
     packet.header = header;
     packet.messageType = ntohs(header.msgType);  // 需要用ntohs反转消息类型字节序
