@@ -30,8 +30,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// session专用队列 串行:增删改查操作
 @property (nonatomic, strong) dispatch_queue_t sessionQueue;
-/// 解析专用队列  串行：数据解析专用
-@property (nonatomic, strong) dispatch_queue_t parseQueue;
 /// 监控专用队列  串行：网络监控相关
 @property (nonatomic, strong) dispatch_queue_t monitorQueue;
 

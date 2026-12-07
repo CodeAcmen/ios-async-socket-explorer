@@ -75,12 +75,11 @@
 - (void)setupQueues {
     // 串行队列,只处理会话
     _sessionQueue = dispatch_queue_create("com.networkCoordinator.tjp.sessionQueue", DISPATCH_QUEUE_SERIAL);
-    // 专用数据解析队列 并发高优先级
-    _parseQueue = dispatch_queue_create("com.networkCoordinator.tjp.parseQueue", DISPATCH_QUEUE_CONCURRENT);
-    dispatch_set_target_queue(_parseQueue, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0));
     // 串行监控队列
     _monitorQueue = dispatch_queue_create("com.networkCoordinator.tjp.monitorQueue", DISPATCH_QUEUE_SERIAL);
     dispatch_set_target_queue(_monitorQueue, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+    // 注：数据解析队列已移至 TJPConcreteSession（每个 session 独立串行 parseQueue），
+    // 确保单一 parser 实例不被并发访问。
 }
 
 - (void)setupNetworkMonitoring {

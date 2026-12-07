@@ -40,6 +40,9 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
 
 @property (nonatomic, strong) TJPConnectionManager *connectionManager;
 @property (nonatomic, strong) dispatch_queue_t sessionQueue;
+// 解析队列必须串行：同一 session 的 parser 不是线程安全的，
+// 并发调用会导致缓冲区状态撕裂。每个 session 独立队列，跨 session 天然并行。
+@property (nonatomic, strong) dispatch_queue_t parseQueue;
 
 //消息超时重传定时器
 @property (nonatomic, strong) NSMutableDictionary<NSString *, dispatch_source_t> *retransmissionTimers;
@@ -109,6 +112,7 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
         // 创建专用队列（串行，中等优先级）
         _sessionQueue = dispatch_queue_create("com.concreteSession.tjp.sessionQueue", DISPATCH_QUEUE_SERIAL);
         dispatch_set_target_queue(_sessionQueue, dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0));
+        _parseQueue = dispatch_queue_create("com.concreteSession.tjp.parseQueue", DISPATCH_QUEUE_SERIAL);
         
         // 初始化各组件
         [self setupComponentWithConfig:config];
@@ -325,7 +329,7 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
 }
 
 - (void)connection:(TJPConnectionManager *)connection didReceiveData:(NSData *)data {
-    dispatch_async([TJPNetworkCoordinator shared].parseQueue, ^{
+    dispatch_async(self.parseQueue, ^{
         TJPLOG_INFO(@"[TJPConcreteSession] 读取到数据，大小: %lu字节，准备解析", (unsigned long)data.length);
 
         // 使用解析器解析数据
@@ -551,28 +555,32 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
 }
 
 - (void)forceDisconnect {
-    TJPLOG_INFO(@"[TJPConcreteSession] 强制断开连接 - 当前状态: %@", self.stateMachine.currentState);
-    
-    //更新断开原因
-    self.disconnectReason = TJPDisconnectReasonForceReconnect;
-    
-    //发送强制断开事件
-    [self.stateMachine sendEvent:TJPConnectEventForceDisconnect];
-    
-    //关闭底层连接
-    [self.connectionManager forceDisconnect];
-    
-    //停止心跳
-    [self.heartbeatManager stopMonitoring];
-    
-    //清理定时器和待确认消息
-    [self cancelAllRetransmissionTimersSync];
-    [self.pendingMessages removeAllObjects];
-    
-    //停止监控
-    [TJPMetricsConsoleReporter stop];
-    
-    TJPLOG_INFO(@"[TJPConcreteSession] 强制断开完成");
+    // forceDisconnect 会写 disconnectReason / 状态机 / pendingMessages，
+    // 与其他入口一致，必须派发到 sessionQueue 上执行，避免外部线程裸访问受保护属性
+    dispatch_async(self.sessionQueue, ^{
+        TJPLOG_INFO(@"[TJPConcreteSession] 强制断开连接 - 当前状态: %@", self.stateMachine.currentState);
+
+        //更新断开原因
+        self.disconnectReason = TJPDisconnectReasonForceReconnect;
+
+        //发送强制断开事件
+        [self.stateMachine sendEvent:TJPConnectEventForceDisconnect];
+
+        //关闭底层连接
+        [self.connectionManager forceDisconnect];
+
+        //停止心跳
+        [self.heartbeatManager stopMonitoring];
+
+        //清理定时器和待确认消息（已在 sessionQueue 上，直接调用 Sync 版本）
+        [self cancelAllRetransmissionTimersSync];
+        [self.pendingMessages removeAllObjects];
+
+        //停止监控
+        [TJPMetricsConsoleReporter stop];
+
+        TJPLOG_INFO(@"[TJPConcreteSession] 强制断开完成");
+    });
 }
 
 #pragma mark - TJPMessageManagerDelegate
