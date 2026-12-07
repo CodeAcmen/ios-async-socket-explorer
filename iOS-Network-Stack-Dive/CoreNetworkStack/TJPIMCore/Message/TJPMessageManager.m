@@ -83,7 +83,8 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
         }
         
         // 创建消息上下文 序列号稍后由会话分配
-        TJPMessageContext *context = [TJPMessageContext contextWithData:data seq:0 messageType:messageType encryptType:TJPEncryptTypeCRC32 compressType:TJPCompressTypeNone sessionId:self.sessionId];
+        // 透传调用方指定的 encryptType 和 compressType，不硬编码覆盖
+        TJPMessageContext *context = [TJPMessageContext contextWithData:data seq:0 messageType:messageType encryptType:encryptType compressType:compressType sessionId:self.sessionId];
         messageId = context.messageId;
         
         // 消息状态机管理消息状态
