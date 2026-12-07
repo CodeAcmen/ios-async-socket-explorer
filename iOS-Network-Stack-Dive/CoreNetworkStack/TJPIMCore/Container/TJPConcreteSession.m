@@ -705,7 +705,7 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
     uint32_t seq = [self.seqManager nextSequenceForCategory:TJPMessageCategoryControl];
     header.sequence = htonl(seq);
     
-#warning //构建版本协商TLV数据 - 这里使用我构建的数据  实际环境需要替换成你需要的
+//#pragma mark - 版本协商TLV数据（实际环境需要根据业务替换）
     NSMutableData *tlvData = [NSMutableData data];
     //版本协商请求标签
     uint16_t versionTag = htons(TJP_TLV_TAG_VERSION_REQUEST);

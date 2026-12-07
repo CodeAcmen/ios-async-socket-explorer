@@ -54,6 +54,8 @@
 }
 
 - (void)dealloc {
+    // 确保所有会话的KVO观察被移除
+    [self disconnectAll];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
