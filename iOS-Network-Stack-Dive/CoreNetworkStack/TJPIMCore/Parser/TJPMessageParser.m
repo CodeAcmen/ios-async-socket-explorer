@@ -28,8 +28,8 @@
     NSUInteger _requestCapacity;           // 用户请求的容量
     
     // 安全相关
-    NSMutableSet *_recentSequences;  //防重放攻击
-    NSDate *_lastCleanupTime;  //定期清理计数器
+    NSMutableDictionary<NSString *, NSDate *> *_recentSequences;  // 防重放攻击：映射 uniqueID -> 记录时间
+    NSDate *_lastCleanupTime;  // 定期清理计数器
     
     // 简单的错误统计
     NSUInteger _errorCount;
@@ -72,7 +72,7 @@
         _switchCount = 0;
         
         // 安全相关初始化
-        _recentSequences = [NSMutableSet setWithCapacity:1000];
+        _recentSequences = [NSMutableDictionary dictionaryWithCapacity:1000];
         _lastCleanupTime = [NSDate date];
         
         // 初始化缓冲区
@@ -542,11 +542,15 @@
     } else if (messageType == TJPMessageTypeHeartbeat) {
         TJPLOG_DEBUG(@"[TJPMessageParser] 心跳包跳过重放攻击检测，序列号: %u", sequence);
     } else {
-        //序列号防重放检查
+        // 序列号防重放检查
         NSString *uniqueID = [NSString stringWithFormat:@"%u-%u", sequence, timestamp];
-        
+        NSDate *now = [NSDate date];
+
         @synchronized (_recentSequences) {
-            if ([_recentSequences containsObject:uniqueID]) {
+            // 检查是否存在（无论如何都要检查）
+            NSDate *recordedTime = _recentSequences[uniqueID];
+            if (recordedTime) {
+                // 该 uniqueID 在缓存中存在过
                 if (error) {
                     *error = [TJPErrorUtil errorWithCode:TJPErrorSecurityReplayAttackDetected
                                              description:@"检测到重放攻击"
@@ -556,7 +560,8 @@
                 TJPLOG_ERROR(@"检测到重放攻击: 序列号 %u, 时间戳 %u", sequence, timestamp);
                 return NO;
             }
-            [_recentSequences addObject:uniqueID];
+            // 记录本次接收时间（用于按时间戳逐条过期，而非整批清空）
+            _recentSequences[uniqueID] = now;
         }
     }
     
@@ -612,13 +617,21 @@
 - (void)cleanupExpiredSequences {
     NSDate *now = [NSDate date];
     NSTimeInterval elapsed = [now timeIntervalSinceDate:_lastCleanupTime];
-    
-    // 每分钟清理一次
+
+    // 每分钟检查一次，不是整批清空，而是逐条过期移除
     if (elapsed > 60) {
         @synchronized (_recentSequences) {
-            // 过期的序列号集合会随着时间增加而增长，定期清理
-            TJPLOG_INFO(@"清理过期序列号缓存，当前数量: %lu", (unsigned long)_recentSequences.count);
-            [_recentSequences removeAllObjects];
+            NSMutableArray *keysToRemove = [NSMutableArray array];
+            // 检查每个条目是否超过 60 秒
+            for (NSString *uniqueID in _recentSequences.allKeys) {
+                NSDate *recordedTime = _recentSequences[uniqueID];
+                NSTimeInterval entryAge = [now timeIntervalSinceDate:recordedTime];
+                if (entryAge > 60) {
+                    [keysToRemove addObject:uniqueID];
+                }
+            }
+            [_recentSequences removeObjectsForKeys:keysToRemove];
+            TJPLOG_INFO(@"清理过期序列号缓存，移除 %lu 条过期条目，剩余 %lu 条", (unsigned long)keysToRemove.count, (unsigned long)_recentSequences.count);
             _lastCleanupTime = now;
         }
     }
