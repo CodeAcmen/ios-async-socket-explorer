@@ -1389,10 +1389,13 @@ static const NSTimeInterval kDefaultRetryInterval = 10;
 
 - (void)scheduleSequenceMappingCleanupForSequence:(uint32_t)sequence messageId:(NSString *)messageId {
     // 30秒后清理映射（如果还没收到已读回执）
+    __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30.0 * NSEC_PER_SEC)), self.sessionQueue, ^{
-        if (self.sequenceToMessageId[@(sequence)]) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (strongSelf.sequenceToMessageId[@(sequence)]) {
             TJPLOG_INFO(@"[TJPConcreteSession] 超时清理序列号映射: %u -> %@", sequence, messageId);
-            [self.sequenceToMessageId removeObjectForKey:@(sequence)];
+            [strongSelf.sequenceToMessageId removeObjectForKey:@(sequence)];
         }
     });
 }
