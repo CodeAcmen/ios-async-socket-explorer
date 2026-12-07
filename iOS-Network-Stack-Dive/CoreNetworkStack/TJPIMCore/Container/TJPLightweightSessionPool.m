@@ -45,6 +45,10 @@ static const TJPSessionPoolConfig kDefaultPoolConfig = {
 // 池状态
 @property (nonatomic, assign) BOOL isRunning;
 
+// 私有：必须在 poolQueue 上调用，不再内部 dispatch_sync
+- (TJPSessionPoolStats)getPoolStats_onQueue;
+- (NSUInteger)getSessionCountForType_onQueue:(TJPSessionType)type;
+- (NSUInteger)getPooledSessionCountForType_onQueue:(TJPSessionType)type;
 
 @end
 
@@ -688,54 +692,79 @@ static const TJPSessionPoolConfig kDefaultPoolConfig = {
 
 
 #pragma mark - Analysis
+#pragma mark - 统计（_onQueue 后缀方法必须在 poolQueue 上调用）
+
+// 私有：假定调用方已在 poolQueue 上，直接读取受保护属性。
+// 公开版本通过 dispatch_sync 进入队列后再调用，避免嵌套同步死锁。
+
+- (TJPSessionPoolStats)getPoolStats_onQueue {
+    TJPSessionPoolStats stats = {0};
+
+    stats.activeSessions = self.activeSessions.count;
+
+    for (NSMutableArray *pool in self.sessionPools.allValues) {
+        stats.pooledSessions += pool.count;
+    }
+
+    stats.totalSessions = stats.activeSessions + stats.pooledSessions;
+    stats.hitCount = self.hitCount;
+    stats.missCount = self.missCount;
+
+    NSUInteger totalRequests = self.hitCount + self.missCount;
+    stats.hitRate = totalRequests > 0 ? (double)self.hitCount / totalRequests : 0.0;
+
+    return stats;
+}
+
+- (NSUInteger)getSessionCountForType_onQueue:(TJPSessionType)type {
+    NSUInteger count = 0;
+
+    // 统计活跃会话
+    for (TJPConcreteSession *session in self.activeSessions) {
+        if (session.sessionType == type) {
+            count++;
+        }
+    }
+
+    // 统计池中会话
+    NSMutableArray *pool = self.sessionPools[@(type)];
+    count += pool.count;
+
+    return count;
+}
+
+- (NSUInteger)getPooledSessionCountForType_onQueue:(TJPSessionType)type {
+    NSMutableArray *pool = self.sessionPools[@(type)];
+    return pool.count;
+}
+
 - (TJPSessionPoolStats)getPoolStats {
     __block TJPSessionPoolStats stats = {0};
-    
+
     dispatch_sync(self.poolQueue, ^{
-        stats.activeSessions = self.activeSessions.count;
-        
-        for (NSMutableArray *pool in self.sessionPools.allValues) {
-            stats.pooledSessions += pool.count;
-        }
-        
-        stats.totalSessions = stats.activeSessions + stats.pooledSessions;
-        stats.hitCount = self.hitCount;
-        stats.missCount = self.missCount;
-        
-        NSUInteger totalRequests = self.hitCount + self.missCount;
-        stats.hitRate = totalRequests > 0 ? (double)self.hitCount / totalRequests : 0.0;
+        stats = [self getPoolStats_onQueue];
     });
-    
+
     return stats;
 }
 
 - (NSUInteger)getSessionCountForType:(TJPSessionType)type {
     __block NSUInteger count = 0;
-    
+
     dispatch_sync(self.poolQueue, ^{
-        // 统计活跃会话
-        for (TJPConcreteSession *session in self.activeSessions) {
-            if (session.sessionType == type) {
-                count++;
-            }
-        }
-        
-        // 统计池中会话
-        NSMutableArray *pool = self.sessionPools[@(type)];
-        count += pool.count;
+        count = [self getSessionCountForType_onQueue:type];
     });
-    
+
     return count;
 }
 
 - (NSUInteger)getPooledSessionCountForType:(TJPSessionType)type {
     __block NSUInteger count = 0;
-    
+
     dispatch_sync(self.poolQueue, ^{
-        NSMutableArray *pool = self.sessionPools[@(type)];
-        count = pool.count;
+        count = [self getPooledSessionCountForType_onQueue:type];
     });
-    
+
     return count;
 }
 
@@ -780,8 +809,9 @@ static const TJPSessionPoolConfig kDefaultPoolConfig = {
 
 - (void)logPoolStatus {
     dispatch_async(self.poolQueue, ^{
-        TJPSessionPoolStats stats = [self getPoolStats];
-        
+        // 已在 poolQueue 上，调用 _onQueue 版本避免嵌套 dispatch_sync 死锁
+        TJPSessionPoolStats stats = [self getPoolStats_onQueue];
+
         TJPLOG_INFO(@"=== 会话池状态 ===");
         TJPLOG_INFO(@"池状态: %@", self.isRunning ? @"运行中" : @"已停止");
         TJPLOG_INFO(@"池功能: %@", self.poolEnabled ? @"启用" : @"禁用");
@@ -789,11 +819,11 @@ static const TJPSessionPoolConfig kDefaultPoolConfig = {
         TJPLOG_INFO(@"活跃会话: %lu", (unsigned long)stats.activeSessions);
         TJPLOG_INFO(@"池中会话: %lu", (unsigned long)stats.pooledSessions);
         TJPLOG_INFO(@"命中率: %.2f%% (%lu/%lu)", stats.hitRate * 100, (unsigned long)stats.hitCount, (unsigned long)(stats.hitCount + stats.missCount));
-        
+
         for (NSNumber *typeKey in [self.sessionPools allKeys]) {
             TJPSessionType type = [typeKey unsignedIntegerValue];
-            NSUInteger poolCount = [self getPooledSessionCountForType:type];
-            NSUInteger totalCount = [self getSessionCountForType:type];
+            NSUInteger poolCount = [self getPooledSessionCountForType_onQueue:type];
+            NSUInteger totalCount = [self getSessionCountForType_onQueue:type];
             TJPLOG_INFO(@"类型 %lu: 总计 %lu, 池中 %lu", (unsigned long)type, (unsigned long)totalCount, (unsigned long)poolCount);
         }
         TJPLOG_INFO(@"================");
@@ -802,10 +832,11 @@ static const TJPSessionPoolConfig kDefaultPoolConfig = {
 
 - (NSDictionary *)getDetailedPoolInfo {
     __block NSMutableDictionary *info = [NSMutableDictionary dictionary];
-    
+
     dispatch_sync(self.poolQueue, ^{
-        TJPSessionPoolStats stats = [self getPoolStats];
-        
+        // 已在 poolQueue 上，调用 _onQueue 版本避免嵌套 dispatch_sync 死锁
+        TJPSessionPoolStats stats = [self getPoolStats_onQueue];
+
         info[@"isRunning"] = @(self.isRunning);
         info[@"poolEnabled"] = @(self.poolEnabled);
         info[@"config"] = @{
@@ -822,18 +853,18 @@ static const TJPSessionPoolConfig kDefaultPoolConfig = {
             @"missCount": @(stats.missCount),
             @"hitRate": @(stats.hitRate)
         };
-        
+
         NSMutableDictionary *typeInfo = [NSMutableDictionary dictionary];
         for (NSNumber *typeKey in [self.sessionPools allKeys]) {
             TJPSessionType type = [typeKey unsignedIntegerValue];
             typeInfo[typeKey] = @{
-                @"pooledCount": @([self getPooledSessionCountForType:type]),
-                @"totalCount": @([self getSessionCountForType:type])
+                @"pooledCount": @([self getPooledSessionCountForType_onQueue:type]),
+                @"totalCount": @([self getSessionCountForType_onQueue:type])
             };
         }
         info[@"typeBreakdown"] = typeInfo;
     });
-    
+
     return [info copy];
 }
 
