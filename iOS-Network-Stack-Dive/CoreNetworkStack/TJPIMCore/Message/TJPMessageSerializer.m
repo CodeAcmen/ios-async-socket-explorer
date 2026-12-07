@@ -15,8 +15,8 @@
 @implementation TJPMessageSerializer
 
 + (NSData *)serializeText:(NSString *)text tag:(uint16_t)tag {
-    if (!text.length && text == nil) {
-        TJPLOG_ERROR(@"图片序列化失败：image参数为nil");
+    if (!text || !text.length) {
+        TJPLOG_ERROR(@"文本序列化失败：text参数为nil或长度为0");
         return nil;
     }
     NSData *textData = [text dataUsingEncoding:NSUTF8StringEncoding];
