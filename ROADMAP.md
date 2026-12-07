@@ -56,8 +56,8 @@ GCD 误用（并发队列上运行非线程安全的解析器、无 RunLoop 队�
 | 8 | TJPMessageManager | encryptType / compressType 参数被硬编码覆盖 | 透传调用方参数 | ✅ 479768b |
 | 9 | TJPReconnectPolicy | `_currentAttempt` 无锁；不可达分支绕过最大重试上限 | 原子变量 + 不可达分支计数 | ✅ 5980d8d |
 | 10 | TJPMessageParser | 防重放缓存 60s 整批清空，存在绕过窗口 | 按时间戳逐条过期 | ✅ 1a6a236 |
-| 11 | TJPMessageParser | 环形缓冲区上限 1MB 与消息体上限 10MB 不一致，大消息死锁 | 常量统一收口 + 编译期断言 | ⬜ |
-| 12 | TJPMessageParser | 头部魔数失配无 resync，单字节错位杀死连接 | 丢弃字节向前扫描魔数 | ⬜ |
+| 11 | TJPMessageParser | 环形缓冲区上限 1MB 与消息体上限 10MB 不一致，大消息死锁 | 常量统一收口 + 编译期断言 | ✅ 1cebef3 |
+| 12 | TJPMessageParser | 头部魔数失配无 resync，单字节错位杀死连接 | 丢弃字节向前扫描魔数 | ✅ addd462 |
 
 ### P2 · 健壮性
 
@@ -182,4 +182,4 @@ Phase 1 重写时改为可复现的指标（附测试环境与复现步骤）。
 
 ---
 
-*进度：P0 4/4 ✅ · P1 6/8 · P2 0/6 · P3 0/4*
+*进度：P0 4/4 ✅ · P1 8/8 ✅ · P2 0/6 · P3 0/4*
