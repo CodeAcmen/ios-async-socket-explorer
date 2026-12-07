@@ -299,8 +299,10 @@
     // 头部验证
     NSError *validationError = nil;
     if (![self validateHeader:header error:&validationError]) {
-        TJPLOG_ERROR(@"头部验证失败: %@", validationError.localizedDescription);
-        _state = TJPParseStateError;
+        TJPLOG_ERROR(@"头部验证失败: %@，尝试 resync", validationError.localizedDescription);
+        // 丢弃一个字节并重新开始，而非直接错误（单字节错位恢复）
+        [_ringBuffer readData:1];
+        _state = TJPParseStateHeader;
         return NO;
     }
     
@@ -411,8 +413,10 @@
     // 安全验证
     NSError *validationError = nil;
     if (![self validateHeader:currentHeader error:&validationError]) {
-        TJPLOG_ERROR(@"头部验证失败: %@", validationError.localizedDescription);
-        _state = TJPParseStateError;
+        TJPLOG_ERROR(@"头部验证失败: %@，尝试 resync", validationError.localizedDescription);
+        // 丢弃一个字节并重新开始，而非直接错误（单字节错位恢复）
+        [_traditionBuffer replaceBytesInRange:NSMakeRange(0, 1) withBytes:NULL length:0];
+        _state = TJPParseStateHeader;
         return NO;
     }
     
