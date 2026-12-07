@@ -30,7 +30,9 @@
 
 // 验证网络状态
 @property (nonatomic, assign) BOOL isVerifyingConnectivity;
-@property (nonatomic, strong) NSTimer *connectivityVerifyTimer;
+// 连通性重试的代际编号：cancel 时 +1，使已在途的 dispatch_after 块失效
+@property (nonatomic, assign) NSUInteger connectivityRetryGeneration;
+// 无需 NSTimer property — 改用 dispatch_after + 代际编号取消
 
 
 @end
@@ -316,26 +318,28 @@
 
 - (void)cancelConnectivityVerification {
     self.isVerifyingConnectivity = NO;
-    if (self.connectivityVerifyTimer) {
-        [self.connectivityVerifyTimer invalidate];
-        self.connectivityVerifyTimer = nil;
-    }
+    // 递增代际编号，使所有已在途的 dispatch_after 块自动失效
+    self.connectivityRetryGeneration++;
 }
 
 - (void)scheduleConnectivityRetry:(NSTimeInterval)delay {
     TJPLOG_INFO(@"[TJPNetworkCoordinator] 安排 %.1f 秒后重试连通性验证", delay);
-    
-    // 取消之前的定时器
-    if (self.connectivityVerifyTimer) {
-        [self.connectivityVerifyTimer invalidate];
-    }
-    
-    self.connectivityVerifyTimer = [NSTimer scheduledTimerWithTimeInterval:delay
-                                                                   repeats:NO
-                                                                     block:^(NSTimer * _Nonnull timer) {
-        TJPLOG_INFO(@"[TJPNetworkCoordinator] 定时器触发，重新检查网络状态");
+
+    // 取消前一次尚未触发的重试（递增代际）
+    self.connectivityRetryGeneration++;
+    NSUInteger capturedGeneration = self.connectivityRetryGeneration;
+
+    // dispatch_after 不依赖 RunLoop，在任意 GCD 队列都能正常触发
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        // 若在等待期间 cancel 被调用，代际已改变，直接丢弃
+        if (self.connectivityRetryGeneration != capturedGeneration) {
+            TJPLOG_INFO(@"[TJPNetworkCoordinator] 连通性重试已取消（代际不匹配），跳过");
+            return;
+        }
+        TJPLOG_INFO(@"[TJPNetworkCoordinator] 重试定时触发，重新检查网络状态");
         [self handleNetworkStateChange:self.reachability];
-    }];
+    });
 }
 
 
